@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <title>AES-128 Text Encryptor</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body>
+    <nav class="navbar navbar-light bg-light border-bottom">
+        <div class="container py-2">
+            <span class="navbar-brand mb-0 h1">AES-128 Text Encryptor</span>
+            <small class="text-primary">Enkripsi-dekripsi {{ iterations }}x timing</small>
+        </div>
+    </nav>
+
+    <div class="container my-4">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="col-lg-8 mx-auto">
+                    {% for category, msg in messages %}
+                        <div class="alert alert-danger">{{ msg }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <div class="row g-3">
+            <div class="col-lg-6">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h4 class="card-title mb-3">Enkripsi</h4>
+                        <form method="post">
+                            <input type="hidden" name="action" value="encrypt">
+                            <div class="mb-3">
+                                <label class="form-label" for="message">Pesan</label>
+                                <textarea class="form-control" id="message" name="message" rows="4" placeholder="Tulis pesan yang akan dienkripsi">{{ form_data.message }}</textarea>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label" for="key">Kunci (16 byte)</label>
+                                <input class="form-control" id="key" name="key" value="{{ form_data.key }}" maxlength="64" placeholder="contoh: 16karakterkunci">
+                                <div class="form-text">Panjang kunci harus 16 byte untuk AES-128.</div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label" for="mode">Mode Operasi</label>
+                                <select class="form-select" id="mode" name="mode">
+                                    <option value="ECB" {% if form_data.mode == "ECB" %}selected{% endif %}>ECB (Electronic Codebook)</option>
+                                    <option value="CBC" {% if form_data.mode == "CBC" %}selected{% endif %}>CBC (Cipher Block Chaining)</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="btn btn-success w-100">Enkripsi</button>
+                        </form>
+
+                        {% if encryption_result %}
+                        <hr>
+                        <h5>Hasil</h5>
+                        <p class="text-muted mb-1">Ciphertext (Base64)</p>
+                        <pre class="p-3 rounded border bg-light">{{ encryption_result.ciphertext_b64 }}</pre>
+                        {% if encryption_result.iv_b64 %}
+                            <p class="text-muted mb-1">IV (Base64)</p>
+                            <pre class="p-3 rounded border bg-light">{{ encryption_result.iv_b64 }}</pre>
+                        {% endif %}
+                        <div class="d-flex gap-2">
+                            <div class="w-100 border px-3 py-2 rounded bg-light">
+                                <div class="small text-muted">Enkripsi min/avg/max (ms)</div>
+                                <strong>{{ encryption_result.stats.min }} / {{ encryption_result.stats.avg }} / {{ encryption_result.stats.max }}</strong>
+                            </div>
+                            <div class="w-100 border px-3 py-2 rounded bg-light">
+                                <div class="small text-muted">Ukuran ciphertext (byte)</div>
+                                <strong>{{ "%.1f"|format(encryption_result.stats.size) }}</strong>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h4 class="card-title mb-3">Dekripsi</h4>
+                        <form method="post">
+                            <input type="hidden" name="action" value="decrypt">
+                            <div class="mb-3">
+                                <label class="form-label" for="ciphertext">Ciphertext (Base64)</label>
+                                <textarea class="form-control" id="ciphertext" name="ciphertext" rows="4" placeholder="Tempel Base64 ciphertext di sini">{{ form_data.ciphertext }}</textarea>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label" for="iv">IV (Base64, hanya CBC)</label>
+                                <input class="form-control" id="iv" name="iv" value="{{ form_data.iv }}" placeholder="Diisi otomatis setelah enkripsi CBC">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label" for="key2">Kunci (16 byte)</label>
+                                <input class="form-control" id="key2" name="key" value="{{ form_data.key }}" maxlength="64">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label" for="mode2">Mode Operasi</label>
+                                <select class="form-select" id="mode2" name="mode">
+                                    <option value="ECB" {% if form_data.mode == "ECB" %}selected{% endif %}>ECB</option>
+                                    <option value="CBC" {% if form_data.mode == "CBC" %}selected{% endif %}>CBC</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100">Dekripsi</button>
+                        </form>
+
+                        {% if decryption_result %}
+                        <hr>
+                        <h5>Plaintext</h5>
+                        <pre class="p-3 rounded border bg-light">{{ decryption_result.plaintext }}</pre>
+                        <div class="border px-3 py-2 rounded bg-light mt-2">
+                            <div class="small text-muted">Dekripsi min/avg/max (ms)</div>
+                            <strong>{{ decryption_result.stats.min }} / {{ decryption_result.stats.avg }} / {{ decryption_result.stats.max }}</strong>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mt-3">
+            <div class="card-body">
+                <h5 class="card-title">Catatan Mode</h5>
+                <ul class="mb-0">
+                    <li><strong>ECB:</strong> setiap blok diproses sendiri-sendiri; pola plaintext dapat muncul kembali di ciphertext jika blok berulang.</li>
+                    <li><strong>CBC:</strong> setiap blok di-XOR dengan blok sebelumnya memakai IV acak; lebih aman untuk plaintext berulang, IV harus dikirim bersama ciphertext.</li>
+                    <li>Pengukuran waktu dan ukuran ciphertext dicatat otomatis sebanyak {{ iterations }} kali untuk setiap aksi.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
